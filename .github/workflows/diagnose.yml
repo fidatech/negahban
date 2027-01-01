@@ -7,7 +7,7 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Read Redis startup failure
+      - name: Repair Kaarvia Redis AOF and restart
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -15,17 +15,45 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
-            echo "=== systemctl status redis-server ==="
-            systemctl status redis-server --no-pager -l 2>&1 | tail -20
+            set +e
+            echo "=== stop redis ==="
+            systemctl stop redis-server 2>&1
+
+            DIR=$(grep -m1 -oP '^\s*dir\s+\K\S+' /etc/redis/redis.conf | tr -d '"')
+            DIR=${DIR:-/var/lib/redis}
+            ADNAME=$(grep -m1 -oP '^\s*appenddirname\s+\K\S+' /etc/redis/redis.conf | tr -d '"')
+            ADNAME=${ADNAME:-appendonlydir}
+            AOFDIR="$DIR/$ADNAME"
+            echo "DIR=$DIR  AOFDIR=$AOFDIR"
+            ls -la "$AOFDIR" 2>&1
+
             echo ""
-            echo "=== journalctl redis-server (last 30) ==="
-            journalctl -u redis-server --no-pager 2>&1 | tail -30
+            echo "=== backup AOF dir ==="
+            BK="/root/redis-aof-backup-$(date +%Y%m%d%H%M%S)"
+            cp -a "$AOFDIR" "$BK" && echo "backed up to $BK"
+
             echo ""
-            echo "=== redis log file ==="
-            tail -n 40 /var/log/redis/redis-server.log 2>/dev/null || echo "(no /var/log/redis/redis-server.log)"
+            echo "=== redis-check-aof --fix ==="
+            MAN="$AOFDIR/appendonly.aof.manifest"
+            if [ -f "$MAN" ]; then
+              yes | redis-check-aof --fix "$MAN" 2>&1 | tail -25
+            else
+              echo "manifest not found at $MAN; listing dir:"; ls -la "$AOFDIR"
+            fi
+
             echo ""
-            echo "=== redis data dir ==="
-            ls -la /var/lib/redis/ 2>/dev/null
+            echo "=== restore ownership ==="
+            chown -R redis:redis "$AOFDIR" 2>&1
+            ls -la "$AOFDIR" 2>&1
+
             echo ""
-            echo "=== redis.conf key lines ==="
-            grep -nE "^[[:space:]]*(dir|dbfilename|appendonly|appendfsync|appendfilename|appenddirname|maxmemory|maxmemory-policy|bind|port|save|supervised)" /etc/redis/redis.conf 2>/dev/null
+            echo "=== start redis ==="
+            systemctl reset-failed redis-server 2>&1
+            systemctl start redis-server 2>&1
+            sleep 3
+
+            echo ""
+            echo "=== ping (after) ==="
+            redis-cli ping 2>&1
+            echo "=== active (after) ==="
+            systemctl is-active redis-server 2>&1
