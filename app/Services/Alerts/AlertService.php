@@ -17,6 +17,37 @@ use Throwable;
  */
 class AlertService
 {
+    /**
+     * Send a one-off test message to confirm the Telegram channel works.
+     * Returns a short human-readable status string.
+     */
+    public function sendTest(): string
+    {
+        $token = (string) config('negahban.alerts.telegram_token');
+        $chat  = (string) config('negahban.alerts.telegram_chat_id');
+        if ($token === '' || $chat === '') {
+            return 'Telegram is not configured (token or chat id missing).';
+        }
+
+        try {
+            $res = (new Client(['timeout' => 10, 'http_errors' => false]))->post(
+                "https://api.telegram.org/bot{$token}/sendMessage",
+                ['form_params' => [
+                    'chat_id' => $chat,
+                    'text'    => "✅ Negahban test alert\nYour alerts are wired up correctly. Real alerts fire on new critical/high findings.",
+                ]]
+            );
+            $body = json_decode((string) $res->getBody(), true);
+            if (($body['ok'] ?? false) === true) {
+                return 'Telegram test message sent successfully.';
+            }
+
+            return 'Telegram rejected the message: '.($body['description'] ?? 'unknown error').' (check the chat id — you must message the bot first).';
+        } catch (Throwable $e) {
+            return 'Telegram request failed: '.$e->getMessage();
+        }
+    }
+
     /** Inspect a freshly completed scan and alert if warranted. */
     public function handleCompletedScan(Scan $scan): void
     {

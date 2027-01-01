@@ -90,6 +90,11 @@ set_env NEGAHBAN_ADMIN_PASSWORD "${NEGAHBAN_ADMIN_PASSWORD:-change-me-now}"
 # registration closed. Passed through from the workflow secret.
 set_env NEGAHBAN_INVITE_CODE    "${NEGAHBAN_INVITE_CODE:-}"
 
+# Alert channels (optional). Telegram fires on new critical/high findings.
+set_env NEGAHBAN_TELEGRAM_BOT_TOKEN "${NEGAHBAN_TELEGRAM_BOT_TOKEN:-}"
+set_env NEGAHBAN_TELEGRAM_CHAT_ID   "${NEGAHBAN_TELEGRAM_CHAT_ID:-}"
+set_env NEGAHBAN_ALERT_EMAIL        "${NEGAHBAN_ALERT_EMAIL:-false}"
+
 # Detection toolchain (installed best-effort below); point the app at the
 # absolute binary paths so it finds them regardless of PATH under systemd.
 TOOLS_DIR=/opt/negahban-tools

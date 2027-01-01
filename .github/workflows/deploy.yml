@@ -38,11 +38,14 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           command_timeout: "20m"
-          envs: NEGAHBAN_ADMIN_EMAIL,NEGAHBAN_ADMIN_PASSWORD,NEGAHBAN_INVITE_CODE
+          envs: NEGAHBAN_ADMIN_EMAIL,NEGAHBAN_ADMIN_PASSWORD,NEGAHBAN_INVITE_CODE,NEGAHBAN_TELEGRAM_BOT_TOKEN,NEGAHBAN_TELEGRAM_CHAT_ID,NEGAHBAN_ALERT_EMAIL
           script: |
             export NEGAHBAN_ADMIN_EMAIL="${NEGAHBAN_ADMIN_EMAIL}"
             export NEGAHBAN_ADMIN_PASSWORD="${NEGAHBAN_ADMIN_PASSWORD}"
             export NEGAHBAN_INVITE_CODE="${NEGAHBAN_INVITE_CODE}"
+            export NEGAHBAN_TELEGRAM_BOT_TOKEN="${NEGAHBAN_TELEGRAM_BOT_TOKEN}"
+            export NEGAHBAN_TELEGRAM_CHAT_ID="${NEGAHBAN_TELEGRAM_CHAT_ID}"
+            export NEGAHBAN_ALERT_EMAIL="${NEGAHBAN_ALERT_EMAIL}"
             chmod +x /opt/negahban/deploy/setup.sh
             bash /opt/negahban/deploy/setup.sh
         env:
@@ -51,3 +54,7 @@ jobs:
           # Set this secret to open invite-only registration for friends.
           # Leave it unset and registration stays closed.
           NEGAHBAN_INVITE_CODE: ${{ secrets.NEGAHBAN_INVITE_CODE }}
+          # Alert channels (optional).
+          NEGAHBAN_TELEGRAM_BOT_TOKEN: ${{ secrets.NEGAHBAN_TELEGRAM_BOT_TOKEN }}
+          NEGAHBAN_TELEGRAM_CHAT_ID: ${{ secrets.NEGAHBAN_TELEGRAM_CHAT_ID }}
+          NEGAHBAN_ALERT_EMAIL: ${{ secrets.NEGAHBAN_ALERT_EMAIL }}
