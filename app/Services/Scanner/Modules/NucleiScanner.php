@@ -45,6 +45,11 @@ class NucleiScanner implements ScannerModule
             // Detection only: never run denial-of-service, fuzzing or
             // exploit/intrusive templates — we report weaknesses, never attack.
             '-exclude-tags', 'dos,fuzz,intrusive',
+            // Server-hardening: don't phone home to update mid-scan and don't
+            // use out-of-band interaction (interactsh), which a proxied box
+            // usually can't reach and which otherwise makes nuclei error out.
+            '-disable-update-check',
+            '-no-interactsh',
         ]);
 
         if (! is_file($out)) {

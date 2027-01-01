@@ -81,15 +81,26 @@ class Target extends Model
      */
     public function resolvedModules(): array
     {
-        $requested = $this->enabled_modules
-            ?: array_keys(config('negahban.modules'));
+        $all = config('negahban.modules');
+        $requested = $this->enabled_modules ?: array_keys($all);
+
+        // Safe detection modules always run, even on older targets whose saved
+        // module list predates a module being added — "scan for everything"
+        // should mean everything that is safe. Intrusive modules still require
+        // an explicit opt-in below.
+        $nonIntrusive = collect($all)
+            ->reject(fn ($cfg) => data_get($cfg, 'intrusive') === true)
+            ->keys()
+            ->all();
 
         $canIntrude = $this->canRunIntrusive();
 
         return collect($requested)
-            ->filter(fn ($slug) => config("negahban.modules.$slug") !== null)
-            ->reject(function ($slug) use ($canIntrude) {
-                $intrusive = data_get(config("negahban.modules.$slug"), 'intrusive') === true;
+            ->merge($nonIntrusive)
+            ->unique()
+            ->filter(fn ($slug) => ($all[$slug] ?? null) !== null)
+            ->reject(function ($slug) use ($canIntrude, $all) {
+                $intrusive = data_get($all[$slug], 'intrusive') === true;
 
                 return $intrusive && ! $canIntrude;
             })

@@ -59,13 +59,24 @@
                     $st = $run['status'] ?? 'ok';
                     $c = ['ok' => 'ring-emerald-500/40 text-emerald-300','skipped' => 'ring-edge text-slate-500','error' => 'ring-rose-500/40 text-rose-300'][$st] ?? 'ring-edge text-slate-400';
                 @endphp
-                <span class="text-xs px-2 py-1 rounded-lg ring-1 {{ $c }}" title="{{ $run['error'] ?? '' }}">
+                <span class="mono text-xs px-2 py-1 rounded-lg ring-1 {{ $c }}" title="{{ $run['error'] ?? '' }}">
                     {{ $label }}
                     @if ($st === 'ok' && isset($run['findings'])) · {{ $run['findings'] }} @endif
                     @if ($st !== 'ok') · {{ $st }} @endif
                 </span>
             @endforeach
         </div>
+        @php $errs = collect($scan->module_runs)->filter(fn ($r) => ($r['status'] ?? '') === 'error' && ! empty($r['error'])); @endphp
+        @if ($errs->isNotEmpty())
+            <div class="mt-3 pt-3 border-t border-edge/60 space-y-1">
+                @foreach ($errs as $slug => $run)
+                    <div class="mono text-[11px] text-rose-300/80">
+                        <span class="text-slate-500">{{ data_get(config("negahban.modules.$slug"), 'label', $slug) }}:</span>
+                        {{ \Illuminate\Support\Str::limit($run['error'], 240) }}
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 @endif
 
