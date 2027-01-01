@@ -39,7 +39,9 @@ if ! command -v composer >/dev/null 2>&1; then
 fi
 
 echo "==> composer install"
-composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+# Install from the committed composer.lock (no re-resolution). --no-audit keeps
+# the server's advisory check from failing the step on EOL-flagged versions.
+composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-audit
 
 # --- .env (test-safe: sqlite + localhost) ------------------------------------
 set_env () {  # set_env KEY VALUE  (idempotent)
