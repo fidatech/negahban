@@ -16,9 +16,10 @@ class StoreTargetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'              => ['required', 'string', 'max:120'],
+            // Domain-only targets: just the URL is required; name is derived.
+            'name'              => ['nullable', 'string', 'max:120'],
             'url'               => ['required', 'url', 'max:255'],
-            'environment'       => ['required', Rule::in(['production', 'staging'])],
+            'environment'       => ['nullable', Rule::in(['production', 'staging'])],
             'repo_url'          => ['nullable', 'string', 'max:255'],
             'repo_ref'          => ['nullable', 'string', 'max:120'],
             'enabled_modules'   => ['nullable', 'array'],

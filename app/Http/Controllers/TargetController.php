@@ -71,6 +71,12 @@ class TargetController extends Controller
     {
         $data = $request->validated();
 
+        // Domain-only form: derive a name from the host and default the rest.
+        if (empty($data['name'])) {
+            $data['name'] = parse_url($data['url'] ?? '', PHP_URL_HOST) ?: ($data['url'] ?? 'target');
+        }
+        $data['environment'] = $data['environment'] ?? 'production';
+
         // Translate the authorization attestation into a timestamp + who.
         $authorized = (bool) ($data['authorized'] ?? false);
         unset($data['authorized']);

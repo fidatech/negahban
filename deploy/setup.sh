@@ -78,7 +78,7 @@ set_env APP_DEBUG             false
 set_env APP_URL               "http://${BIND}:${PORT}"
 set_env DB_CONNECTION         sqlite
 set_env DB_DATABASE           "${APP_DIR}/database/database.sqlite"
-set_env QUEUE_CONNECTION      sync
+set_env QUEUE_CONNECTION      database
 set_env CACHE_STORE           file
 set_env SESSION_DRIVER        file
 set_env SESSION_SECURE_COOKIE false
@@ -123,8 +123,32 @@ EOF
 systemctl daemon-reload
 systemctl enable negahban >/dev/null 2>&1 || true
 systemctl restart negahban
+
+# Queue worker so scans run in the background (never inside a web request,
+# which would time out on a real site and 500).
+cat >/etc/systemd/system/negahban-worker.service <<EOF
+[Unit]
+Description=Negahban queue worker (scans)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=${APP_DIR}
+ExecStart=${PHP_BIN} artisan queue:work --queue=scans --sleep=3 --tries=1 --timeout=1200
+Restart=on-failure
+CPUQuota=200%
+MemoryMax=1536M
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable negahban-worker >/dev/null 2>&1 || true
+systemctl restart negahban-worker
 sleep 2
-systemctl --no-pager --full status negahban | head -n 8 || true
+systemctl --no-pager --full status negahban | head -n 6 || true
+systemctl --no-pager --full status negahban-worker | head -n 6 || true
 
 echo ""
 echo "============================================================"
