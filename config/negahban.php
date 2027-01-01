@@ -179,6 +179,10 @@ return [
     // Hard ceiling in seconds for any single scanner process (rule 10).
     'process_timeout' => (int) env('NEGAHBAN_PROCESS_TIMEOUT', 900),
 
+    // Tighter cap just for nuclei, so scans stay snappy; it writes findings
+    // incrementally, so a capped run still returns what it found.
+    'nuclei_timeout' => (int) env('NEGAHBAN_NUCLEI_TIMEOUT', 180),
+
     // HTTP client timeout for the native PHP probes (rule 10).
     'http_timeout' => 15,
 

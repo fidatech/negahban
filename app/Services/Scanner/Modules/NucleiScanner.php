@@ -54,7 +54,9 @@ class NucleiScanner implements ScannerModule
             // usually can't reach and which otherwise makes nuclei error out.
             '-disable-update-check',
             '-no-interactsh',
-        ]);
+        ], timeout: (int) config('negahban.nuclei_timeout', 180));
+        // nuclei writes findings to -output incrementally, so even if we hit
+        // the cap above we still parse whatever it found before stopping.
 
         if (! is_file($out)) {
             // nuclei exits 0 with no file when there are no hits — that's fine.
