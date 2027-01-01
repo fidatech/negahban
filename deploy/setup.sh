@@ -96,6 +96,7 @@ if ! grep -q "^APP_KEY=base64:" .env; then
 fi
 
 $PHP_BIN artisan config:clear
+$PHP_BIN artisan view:clear
 echo "==> migrate --seed"
 $PHP_BIN artisan migrate --force --seed
 
