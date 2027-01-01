@@ -1,0 +1,37 @@
+name: Negahban Logs
+
+on:
+  workflow_dispatch:
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Negahban logs
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: 22
+          username: root
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            echo "=== services active? ==="
+            echo "negahban: $(systemctl is-active negahban)  worker: $(systemctl is-active negahban-worker)"
+            echo ""
+            echo "=== worker status ==="
+            systemctl status negahban-worker --no-pager 2>&1 | tail -8
+            echo ""
+            echo "=== .env (queue/cache/session) ==="
+            grep -E '^(QUEUE_CONNECTION|CACHE_STORE|SESSION_DRIVER|DB_CONNECTION)=' /opt/negahban/.env 2>/dev/null
+            echo ""
+            echo "=== last ERRORs in negahban.log ==="
+            grep -a "\.ERROR:" /opt/negahban/storage/logs/negahban.log 2>/dev/null | tail -6 | cut -c1-600
+            echo ""
+            echo "=== tail of negahban.log ==="
+            tail -n 25 /opt/negahban/storage/logs/negahban.log 2>/dev/null || echo "(no log)"
+            echo ""
+            echo "=== jobs / failed_jobs counts ==="
+            cd /opt/negahban && php artisan tinker --execute="echo 'jobs='.DB::table('jobs')->count().' failed='.DB::table('failed_jobs')->count();" 2>&1 | tail -1
+            echo ""
+            echo "=== newest failed job exception ==="
+            cd /opt/negahban && php artisan tinker --execute="\$f=DB::table('failed_jobs')->latest('id')->first(); echo \$f ? substr(\$f->exception,0,700) : 'none';" 2>&1 | tail -6
