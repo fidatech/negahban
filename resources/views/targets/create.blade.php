@@ -34,7 +34,7 @@
                 <label class="block mono text-xs text-slate-400 mb-1">scan depth</label>
                 <select name="scan_depth"
                     class="w-full rounded-lg bg-ink border border-edge px-3 py-2.5 mono text-sm focus:border-brandorange focus:ring-0">
-                    @foreach (['quick' => 'quick — fast native checks (~10s)', 'standard' => 'standard — + CVE/misconfig sweep', 'deep' => 'deep — + performance &amp; active tests'] as $val => $lbl)
+                    @foreach (['quick' => 'quick — fast native checks (~10s)', 'standard' => 'standard — + CVE/misconfig sweep', 'deep' => 'deep — + performance & active tests'] as $val => $lbl)
                         <option value="{{ $val }}" @selected(old('scan_depth', $target->scan_depth ?? 'standard') === $val)>{{ $lbl }}</option>
                     @endforeach
                 </select>
