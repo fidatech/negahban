@@ -38,12 +38,16 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           command_timeout: "20m"
-          envs: NEGAHBAN_ADMIN_EMAIL,NEGAHBAN_ADMIN_PASSWORD
+          envs: NEGAHBAN_ADMIN_EMAIL,NEGAHBAN_ADMIN_PASSWORD,NEGAHBAN_INVITE_CODE
           script: |
             export NEGAHBAN_ADMIN_EMAIL="${NEGAHBAN_ADMIN_EMAIL}"
             export NEGAHBAN_ADMIN_PASSWORD="${NEGAHBAN_ADMIN_PASSWORD}"
+            export NEGAHBAN_INVITE_CODE="${NEGAHBAN_INVITE_CODE}"
             chmod +x /opt/negahban/deploy/setup.sh
             bash /opt/negahban/deploy/setup.sh
         env:
           NEGAHBAN_ADMIN_EMAIL: ${{ secrets.NEGAHBAN_ADMIN_EMAIL }}
           NEGAHBAN_ADMIN_PASSWORD: ${{ secrets.NEGAHBAN_ADMIN_PASSWORD }}
+          # Set this secret to open invite-only registration for friends.
+          # Leave it unset and registration stays closed.
+          NEGAHBAN_INVITE_CODE: ${{ secrets.NEGAHBAN_INVITE_CODE }}

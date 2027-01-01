@@ -9,9 +9,10 @@ use Illuminate\Http\Request;
 
 class TargetController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $targets = Target::withCount('findings')
+            ->where('user_id', $request->user()->id)
             ->orderBy('name')
             ->paginate(20); // rule 18
 
@@ -38,6 +39,7 @@ class TargetController extends Controller
     public function edit(Target $target)
     {
         $this->authorizeOperator();
+        $this->authorizeOwner($target);
 
         return view('targets.create', [
             'target'  => $target,
@@ -47,12 +49,15 @@ class TargetController extends Controller
 
     public function update(StoreTargetRequest $request, Target $target)
     {
+        $this->authorizeOwner($target);
+
         return $this->save($target, $request);
     }
 
     public function destroy(Target $target)
     {
         $this->authorizeOperator();
+        $this->authorizeOwner($target);
         $target->delete();
 
         return redirect()->route('targets.index')->with('status', 'Target deleted.');
@@ -62,6 +67,7 @@ class TargetController extends Controller
     public function scan(Request $request, Target $target)
     {
         $this->authorizeOperator();
+        $this->authorizeOwner($target);
         RunScanJob::dispatch($target->id);
 
         return back()->with('status', "Scan queued for {$target->name}.");
@@ -91,6 +97,12 @@ class TargetController extends Controller
             $data['authorized_by'] = null;
         }
 
+        // Every target belongs to whoever created it — this is what keeps one
+        // account's sites and findings invisible to another account.
+        if (! $target->exists) {
+            $data['user_id'] = $request->user()->id;
+        }
+
         $target->fill($data)->save();
 
         return redirect()
@@ -101,5 +113,11 @@ class TargetController extends Controller
     private function authorizeOperator(): void
     {
         abort_unless(request()->user()?->canOperate(), 403);
+    }
+
+    /** A user may only touch the targets they own. */
+    private function authorizeOwner(Target $target): void
+    {
+        abort_unless($target->user_id === request()->user()?->id, 403);
     }
 }

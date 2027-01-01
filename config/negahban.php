@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Scanner\Modules\BackdoorScanner;
 use App\Services\Scanner\Modules\CodeQualityScanner;
 use App\Services\Scanner\Modules\ExposedFilesScanner;
 use App\Services\Scanner\Modules\FrontendSlopScanner;
@@ -65,11 +66,19 @@ return [
             'group'     => 'code',
             'intrusive' => false,
         ],
+        'backdoor' => [
+            'class'     => BackdoorScanner::class,
+            'label'     => 'Backdoors & web shells',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
         'nuclei' => [
             'class'     => NucleiScanner::class,
             'label'     => 'Known CVEs & misconfigurations (nuclei)',
             'group'     => 'active',
-            'intrusive' => true,
+            // Detection mode (exploit templates excluded) — safe to run for
+            // everyone, including invited friends, against their own sites.
+            'intrusive' => false,
         ],
         'zap_active' => [
             'class'     => ZapActiveScanner::class,
@@ -136,6 +145,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Invite code
+    |--------------------------------------------------------------------------
+    | When set, /register is open and a new account must supply this exact
+    | code. Blank (the default) keeps registration closed entirely. Share the
+    | code only with people you want to let in.
+    */
+    'invite_code' => env('NEGAHBAN_INVITE_CODE', ''),
+
+    /*
+    |--------------------------------------------------------------------------
     | Exposed-path wordlist (ExposedFilesScanner)
     |--------------------------------------------------------------------------
     | Sensitive paths probed with a single GET each. A 200 with believable
@@ -169,6 +188,29 @@ return [
         'server-status'           => ['sev' => 'medium',    'needle' => 'Apache Status'],
         'telescope/requests'      => ['sev' => 'high',      'needle' => 'Telescope'],
         '_ignition/health-check'  => ['sev' => 'medium',    'needle' => 'can_execute_commands'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Backdoor / web-shell paths (BackdoorScanner)
+    |--------------------------------------------------------------------------
+    | Filenames commonly dropped by attackers once a site is compromised. A
+    | single GET each; a live (HTTP 200) hit means a shell may already be
+    | planted. Detection only — Negahban never interacts with the shell.
+    */
+    'backdoor_paths' => [
+        'shell.php', 'c99.php', 'c100.php', 'r57.php', 'wso.php', 'b374k.php',
+        'alfa.php', 'indoxploit.php', 'mini.php', 'cmd.php', 'up.php', 'upload.php',
+        'webshell.php', 'backdoor.php', 'bypass.php', 'adminer.php', 'shell.phtml',
+        'x.php', '0.php', '1.php', 'wp-conflg.php', 'radio.php', 'gel4y.php',
+        '404.php', 'class.api.php', 'wp-xmlrpc.php', 'fox.php', 'lock360.php',
+    ],
+
+    // Response markers that strongly suggest a web shell is responding.
+    'backdoor_markers' => [
+        'b374k', 'c99shell', 'r57shell', 'wso ', 'web shell', 'webshell',
+        'safe_mode', 'uname -a', 'system($_', 'shell_exec($_', 'eval($_',
+        'FilesMan', 'IndoXploit', 'ALFA TEaM', 'antichat', 'by orb',
     ],
 
     /*

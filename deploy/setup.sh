@@ -3,8 +3,9 @@
 # Negahban test deployment — run on the server by the GitHub Actions workflow.
 # Deliberately small and isolated so it can sit next to Kaarvia without risk:
 #   - SQLite (no MySQL/Redis), sync queue
-#   - bound to 127.0.0.1 only (reached via SSH tunnel, never public)
-#   - passive modules only (no nuclei/ZAP installed)
+#   - bound to 127.0.0.1 only (nginx reverse-proxies the public vhost)
+#   - detection toolchain only (nuclei in detection mode, gitleaks, testssl);
+#     the exploit-grade ZAP active scan stays off and is owner-only
 #   - systemd service with hard CPU/memory caps so it can't starve Kaarvia
 #
 set -euo pipefail
@@ -85,6 +86,16 @@ set_env SESSION_SECURE_COOKIE false
 # admin seed (passed through from the workflow secrets)
 set_env NEGAHBAN_ADMIN_EMAIL    "${NEGAHBAN_ADMIN_EMAIL:-admin@negahban.local}"
 set_env NEGAHBAN_ADMIN_PASSWORD "${NEGAHBAN_ADMIN_PASSWORD:-change-me-now}"
+# Invite code — when set, friends can self-register with it; blank keeps
+# registration closed. Passed through from the workflow secret.
+set_env NEGAHBAN_INVITE_CODE    "${NEGAHBAN_INVITE_CODE:-}"
+
+# Detection toolchain (installed best-effort below); point the app at the
+# absolute binary paths so it finds them regardless of PATH under systemd.
+TOOLS_DIR=/opt/negahban-tools
+set_env NEGAHBAN_BIN_NUCLEI     "${TOOLS_DIR}/nuclei"
+set_env NEGAHBAN_BIN_GITLEAKS   "${TOOLS_DIR}/gitleaks"
+set_env NEGAHBAN_BIN_TESTSSL    "${TOOLS_DIR}/testssl.sh/testssl.sh"
 
 touch database/database.sqlite
 mkdir -p storage/framework/{cache/data,sessions,views} storage/logs bootstrap/cache storage/app/workspace
@@ -99,6 +110,42 @@ $PHP_BIN artisan config:clear
 $PHP_BIN artisan view:clear
 echo "==> migrate --seed"
 $PHP_BIN artisan migrate --force --seed
+
+# --- detection toolchain (best-effort; never fails the deploy) ---------------
+# nuclei (known CVEs/misconfig — detection mode, exploit templates excluded),
+# gitleaks (committed secrets) and testssl.sh (TLS). If any install fails the
+# matching module simply skips at scan time, so we never abort Kaarvia's box.
+install_tools () {
+  mkdir -p "$TOOLS_DIR"
+  local arch; arch="$(uname -m)"
+  local go_arch="amd64"; [ "$arch" = "aarch64" ] && go_arch="arm64"
+
+  if [ ! -x "${TOOLS_DIR}/nuclei" ]; then
+    echo "==> installing nuclei ($go_arch)"
+    local nver="3.3.7"
+    curl -fsSL "https://github.com/projectdiscovery/nuclei/releases/download/v${nver}/nuclei_${nver}_linux_${go_arch}.zip" -o /tmp/nuclei.zip \
+      && unzip -o -q /tmp/nuclei.zip -d "$TOOLS_DIR" nuclei && chmod +x "${TOOLS_DIR}/nuclei" \
+      && "${TOOLS_DIR}/nuclei" -update-templates -silent 2>/dev/null \
+      || echo "WARN: nuclei install skipped"
+    rm -f /tmp/nuclei.zip
+  fi
+
+  if [ ! -x "${TOOLS_DIR}/gitleaks" ]; then
+    echo "==> installing gitleaks ($go_arch)"
+    local gver="8.21.2"
+    curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${gver}/gitleaks_${gver}_linux_${go_arch}.tar.gz" -o /tmp/gitleaks.tgz \
+      && tar -xzf /tmp/gitleaks.tgz -C "$TOOLS_DIR" gitleaks && chmod +x "${TOOLS_DIR}/gitleaks" \
+      || echo "WARN: gitleaks install skipped"
+    rm -f /tmp/gitleaks.tgz
+  fi
+
+  if [ ! -x "${TOOLS_DIR}/testssl.sh/testssl.sh" ]; then
+    echo "==> installing testssl.sh"
+    git clone --depth 1 https://github.com/drwetter/testssl.sh.git "${TOOLS_DIR}/testssl.sh" 2>/dev/null \
+      || echo "WARN: testssl.sh install skipped"
+  fi
+}
+install_tools || echo "WARN: toolchain install had problems; detection modules will skip where a tool is missing"
 
 # --- systemd service with resource caps --------------------------------------
 echo "==> (re)installing systemd service"

@@ -4,16 +4,24 @@
 @section('content')
 <div class="flex items-start justify-between gap-4 mb-6">
     <div>
-        <a href="{{ route('scans.index', $scan->target) }}" class="text-xs text-slate-500 hover:text-slate-300">← {{ $scan->target->name }} history</a>
-        <h1 class="text-2xl font-semibold tracking-tight mt-1">Scan report</h1>
-        <p class="text-slate-500 text-sm">{{ $scan->target->host() }} · {{ $scan->created_at->format('Y-m-d H:i') }}
+        <a href="{{ route('scans.index', $scan->target) }}" class="mono text-xs text-slate-500 hover:text-slate-300">← {{ $scan->target->name }} history</a>
+        <h1 class="text-2xl font-semibold tracking-tight mt-1 text-white">Scan report</h1>
+        <p class="mono text-slate-500 text-sm">{{ $scan->target->host() }} · {{ $scan->created_at->format('Y-m-d H:i') }}
             @if ($scan->durationSeconds() !== null) · {{ $scan->durationSeconds() }}s @endif
-            · {{ $scan->intrusive ? 'active scan' : 'passive scan' }}
+            · {{ $scan->intrusive ? '● active scan' : '○ passive scan' }}
         </p>
+        @auth
+            @if (auth()->user()->canOperate())
+                <form method="POST" action="{{ route('targets.scan', $scan->target) }}" class="mt-3">
+                    @csrf
+                    <button class="btn btn-sm btn-primary">▸ re-scan</button>
+                </form>
+            @endif
+        @endauth
     </div>
     <div class="text-center shrink-0">
-        <span class="inline-grid place-items-center h-16 w-16 rounded-2xl ring-1 font-bold text-3xl {{ $gradeColor($scan->grade) }}">{{ $scan->grade }}</span>
-        <div class="text-xs text-slate-500 mt-1">{{ $scan->score }}/100</div>
+        <span class="inline-grid place-items-center h-16 w-16 rounded-2xl ring-1 font-bold text-3xl mono {{ $gradeColor($scan->grade) }}">{{ $scan->grade }}</span>
+        <div class="mono text-xs text-slate-500 mt-1">{{ $scan->score }}/100</div>
     </div>
 </div>
 

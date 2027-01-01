@@ -37,12 +37,14 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           command_timeout: "15m"
-          envs: NEGAHBAN_ALLOW_IPS,CERTBOT_EMAIL
+          # NEGAHBAN_ALLOW_IPS is intentionally NOT passed, so the site is open
+          # to anyone with the link (login + invite-code gated, noindex). To go
+          # back to a private IP-allowlisted deployment, add NEGAHBAN_ALLOW_IPS
+          # back to envs/export/env below with your IP(s).
+          envs: CERTBOT_EMAIL
           script: |
-            export NEGAHBAN_ALLOW_IPS="${NEGAHBAN_ALLOW_IPS}"
             export CERTBOT_EMAIL="${CERTBOT_EMAIL}"
             chmod +x /opt/negahban/deploy/expose.sh
             bash /opt/negahban/deploy/expose.sh
         env:
-          NEGAHBAN_ALLOW_IPS: ${{ secrets.NEGAHBAN_ALLOW_IPS }}
           CERTBOT_EMAIL: ${{ secrets.CERTBOT_EMAIL }}

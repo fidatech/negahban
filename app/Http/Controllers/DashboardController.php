@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Finding;
 use App\Models\Target;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         // Fleet overview — each target with its latest completed scan.
+        // Scoped to the signed-in account so friends only ever see their own.
         $targets = Target::where('is_active', true)
+            ->where('user_id', $request->user()->id)
             ->with(['scans' => fn ($q) => $q->where('status', 'completed')->latest()->limit(1)])
             ->orderBy('name')
             ->get()

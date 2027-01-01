@@ -29,6 +29,6 @@ class DashboardTest extends TestCase
 
     public function test_login_page_renders(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Sign in');
+        $this->get('/login')->assertOk()->assertSee('sign in');
     }
 }

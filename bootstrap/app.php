@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->redirectGuestsTo(fn () => route('login'));
+
+        // Keep the whole app out of search engines — it is shared by link,
+        // not meant to be discoverable.
+        $middleware->append(\App\Http\Middleware\NoIndex::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

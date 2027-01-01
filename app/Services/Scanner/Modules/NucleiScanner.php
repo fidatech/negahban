@@ -11,8 +11,9 @@ use App\Services\Scanner\Support\Severity;
 /**
  * Wraps nuclei (https://github.com/projectdiscovery/nuclei), the community
  * templated scanner for known CVEs, default credentials, exposed panels and
- * misconfigurations. This module is marked intrusive in the registry, so the
- * manager only ever calls it for authorized targets.
+ * misconfigurations. Runs in detection mode only: dos, fuzz and intrusive
+ * (exploit) templates are always excluded, so it fingerprints and reports
+ * weaknesses without attacking them — safe to offer on a shared instance.
  */
 class NucleiScanner implements ScannerModule
 {
@@ -41,7 +42,9 @@ class NucleiScanner implements ScannerModule
             '-rate-limit', '50',      // be gentle even on our own sites
             '-timeout', '10',
             '-no-color', '-silent',
-            '-exclude-tags', 'dos,fuzz', // never run denial-of-service templates
+            // Detection only: never run denial-of-service, fuzzing or
+            // exploit/intrusive templates — we report weaknesses, never attack.
+            '-exclude-tags', 'dos,fuzz,intrusive',
         ]);
 
         if (! is_file($out)) {

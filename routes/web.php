@@ -11,8 +11,16 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     // Rate-limit the login POST (rule 5).
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    // Invite-code registration (only reachable when an invite code is set).
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+
+// Keep crawlers out — advertise nothing to Google and friends.
+Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow: /\n", 200)
+    ->header('Content-Type', 'text/plain'));
 
 // --- App (authenticated) -------------------------------------------------
 Route::middleware('auth')->group(function () {

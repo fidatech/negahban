@@ -2,17 +2,17 @@
 @section('title', $target->name.' · history')
 
 @section('content')
-<div class="flex items-center justify-between mb-6">
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div>
-        <a href="{{ route('targets.index') }}" class="text-xs text-slate-500 hover:text-slate-300">← Targets</a>
-        <h1 class="text-2xl font-semibold tracking-tight mt-1">{{ $target->name }}</h1>
-        <p class="text-slate-500 text-sm">{{ $target->host() }}</p>
+        <a href="{{ route('targets.index') }}" class="mono text-xs text-slate-500 hover:text-slate-300">← targets</a>
+        <h1 class="text-2xl font-semibold tracking-tight mt-1 text-white">{{ $target->name }}</h1>
+        <p class="mono text-cyanx/80 text-sm">{{ $target->host() }}</p>
     </div>
     @auth
         @if (auth()->user()->canOperate())
             <form method="POST" action="{{ route('targets.scan', $target) }}">
                 @csrf
-                <button class="rounded-lg bg-brandorange text-ink font-semibold px-4 py-2 text-sm hover:brightness-110">Scan now</button>
+                <button class="btn btn-primary">▸ scan now</button>
             </form>
         @endif
     @endauth
@@ -65,8 +65,8 @@
                             @endforeach
                         </span>
                     </td>
-                    <td class="px-4 py-3 hidden md:table-cell text-xs text-slate-500">{{ $scan->intrusive ? 'active' : 'passive' }}</td>
-                    <td class="px-4 py-3 text-end"><a href="{{ route('scans.show', $scan) }}" class="text-brandorange hover:brightness-110">View report</a></td>
+                    <td class="px-4 py-3 hidden md:table-cell mono text-xs text-slate-500">{{ $scan->intrusive ? '● active' : '○ passive' }}</td>
+                    <td class="px-4 py-3 text-end"><a href="{{ route('scans.show', $scan) }}" class="btn btn-sm btn-ghost">report ↗</a></td>
                 </tr>
             @empty
                 <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">No completed scans yet.</td></tr>

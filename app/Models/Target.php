@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Target extends Model
@@ -11,7 +12,7 @@ class Target extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'url', 'environment', 'repo_url', 'repo_ref',
+        'user_id', 'name', 'url', 'environment', 'repo_url', 'repo_ref',
         'authorized_at', 'authorized_by', 'enabled_modules', 'is_active',
     ];
 
@@ -20,6 +21,11 @@ class Target extends Model
         'authorized_at'   => 'datetime',
         'is_active'       => 'boolean',
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function scans(): HasMany
     {
@@ -47,6 +53,13 @@ class Target extends Model
     public function canRunIntrusive(): bool
     {
         if (is_null($this->authorized_at)) {
+            return false;
+        }
+
+        // Active/exploit-grade modules are owner-only. A shared instance must
+        // never let a friend point aggressive probes at an arbitrary site, so
+        // only targets owned by an admin may run intrusive modules at all.
+        if (! optional($this->user)->isAdmin()) {
             return false;
         }
 

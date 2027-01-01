@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 #
-# Publish Negahban at https://negahban.kaarvia.com behind nginx, with a
-# Let's Encrypt cert and an IP allowlist. The app itself stays bound to
-# 127.0.0.1:8099 — nginx is the only thing the internet can reach, and it
-# only lets the allowlisted IPs through.
+# Publish Negahban at https://negahban.kaarvia.com behind nginx with a
+# Let's Encrypt cert. The app stays bound to 127.0.0.1:8099 — nginx is the
+# only thing the internet can reach.
 #
-# A separate vhost file is used and `nginx -t` gates every reload, so
-# Kaarvia's own config is never at risk.
+# Access model:
+#   - If NEGAHBAN_ALLOW_IPS is set, nginx restricts to those IPs (private mode).
+#   - If it is empty (the default now), the site is reachable by anyone with the
+#     link, but the app itself is login-gated and registration is invite-code
+#     only, so only people you invite can actually use it. It is also marked
+#     noindex/nofollow (here and in robots.txt) so crawlers and Google skip it.
+#
+# A separate vhost file is used and `nginx -t` gates every reload, so Kaarvia's
+# own config is never touched.
 #
 set -euo pipefail
 
@@ -20,10 +26,6 @@ if ! command -v nginx >/dev/null 2>&1; then
   echo "ERROR: nginx not found. Kaarvia may be served by Apache/other — tell me and I'll adapt this step."
   exit 1
 fi
-if [ -z "$ALLOW_IPS" ]; then
-  echo "ERROR: NEGAHBAN_ALLOW_IPS is empty. Set it to the IP(s) allowed to reach the dashboard."
-  exit 1
-fi
 
 AV="/etc/nginx/sites-available/${DOMAIN}.conf"
 EN="/etc/nginx/sites-enabled/${DOMAIN}.conf"
@@ -33,12 +35,18 @@ command -v certbot >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y -
 
 mkdir -p "$WEBROOT"
 
-# Build allow/deny block from the space/comma-separated IP list.
-ALLOW_BLOCK=""
-for ip in ${ALLOW_IPS//,/ }; do
-  ALLOW_BLOCK="${ALLOW_BLOCK}        allow ${ip};\n"
-done
-ALLOW_BLOCK="${ALLOW_BLOCK}        deny all;"
+# Access control block: either an IP allowlist (private) or open to all.
+if [ -n "$ALLOW_IPS" ]; then
+  ACCESS_BLOCK=""
+  for ip in ${ALLOW_IPS//,/ }; do
+    ACCESS_BLOCK="${ACCESS_BLOCK}        allow ${ip};\n"
+  done
+  ACCESS_BLOCK="${ACCESS_BLOCK}        deny all;"
+  ACCESS_DESC="restricted to: ${ALLOW_IPS}"
+else
+  ACCESS_BLOCK="        # open to anyone with the link (app is login + invite gated)"
+  ACCESS_DESC="open by link (login + invite-code gated, noindex)"
+fi
 
 # --- Phase 1: HTTP vhost that only serves the ACME challenge ---------------
 cat >"$AV" <<EOF
@@ -64,7 +72,13 @@ if [ ! -f "${CERT}/fullchain.pem" ]; then
   exit 1
 fi
 
-# --- Phase 3: final vhost — HTTPS proxy with the IP allowlist ---------------
+# --- Phase 3: final vhost — HTTPS proxy ------------------------------------
+# A dedicated limit zone blunts brute-force against the now-public login.
+# Defined in our own vhost map-free (http{}-level directive via conf.d).
+cat >/etc/nginx/conf.d/negahban-ratelimit.conf <<'EOF'
+limit_req_zone $binary_remote_addr zone=negahban_auth:10m rate=12r/m;
+EOF
+
 cat >"$AV" <<EOF
 server {
     listen 80;
@@ -84,9 +98,24 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Frame-Options DENY always;
     add_header X-Content-Type-Options nosniff always;
+    # Keep the whole site out of search engines / crawlers.
+    add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+
+    # Rate-limit the auth endpoints specifically.
+    location ~ ^/(login|register)$ {
+        limit_req zone=negahban_auth burst=8 nodelay;
+$(printf "%b" "$ACCESS_BLOCK")
+
+        proxy_pass http://${UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host              \$host;
+        proxy_set_header X-Real-IP         \$remote_addr;
+        proxy_set_header X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
 
     location / {
-$(printf "%b" "$ALLOW_BLOCK")
+$(printf "%b" "$ACCESS_BLOCK")
 
         proxy_pass http://${UPSTREAM};
         proxy_http_version 1.1;
@@ -104,6 +133,6 @@ systemctl reload nginx
 echo ""
 echo "============================================================"
 echo " Negahban is now live at: https://${DOMAIN}"
-echo " Reachable only from: ${ALLOW_IPS}"
+echo " Access: ${ACCESS_DESC}"
 echo " (app still bound to ${UPSTREAM}; nginx is the only exposure)"
 echo "============================================================"

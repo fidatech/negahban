@@ -11,6 +11,8 @@ class ScanController extends Controller
     /** Scan history + score trend for one target. */
     public function index(Target $target)
     {
+        $this->authorizeOwner($target);
+
         $scans = $target->scans()
             ->where('status', 'completed')
             ->latest()
@@ -31,6 +33,7 @@ class ScanController extends Controller
     public function show(Scan $scan)
     {
         $scan->load('target');
+        $this->authorizeOwner($scan->target);
 
         // Findings grouped and ordered by severity.
         $findings = Finding::where('scan_id', $scan->id)
@@ -50,5 +53,11 @@ class ScanController extends Controller
             : collect();
 
         return view('scans.show', compact('scan', 'findings', 'priorPrints'));
+    }
+
+    /** A user may only view scans of targets they own. */
+    private function authorizeOwner(Target $target): void
+    {
+        abort_unless($target->user_id === request()->user()?->id, 403);
     }
 }
