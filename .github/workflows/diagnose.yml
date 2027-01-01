@@ -7,7 +7,7 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Read service state and logs
+      - name: System + Kaarvia health check
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -15,17 +15,36 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
-            echo "=== service status ==="
-            systemctl status negahban --no-pager 2>&1 | tail -8
+            echo "=== nginx config test ==="
+            nginx -t 2>&1
             echo ""
-            echo "=== last ERROR messages ==="
-            grep -a "\.ERROR:" /opt/negahban/storage/logs/negahban.log 2>/dev/null | tail -5 || echo "(no ERROR lines)"
+            echo "=== php-fpm status ==="
+            systemctl list-units 'php*-fpm*' --no-legend 2>/dev/null
+            for u in php8.3-fpm php8.2-fpm php8.1-fpm; do
+              systemctl is-active "$u" >/dev/null 2>&1 && { echo "-- $u --"; systemctl status "$u" --no-pager 2>&1 | tail -5; }
+            done
             echo ""
-            echo "=== storage perms ==="
-            ls -ld /opt/negahban/storage/framework/sessions /opt/negahban/storage/framework/cache/data /opt/negahban/storage/framework/views /opt/negahban/storage/logs /opt/negahban/database 2>&1
+            echo "=== disk ==="
+            df -h /
             echo ""
-            echo "=== sqlite file ==="
-            ls -l /opt/negahban/database/database.sqlite 2>&1
+            echo "=== enabled nginx vhosts ==="
+            ls -l /etc/nginx/sites-enabled/ 2>&1
             echo ""
-            echo "=== .env (non-secret keys) ==="
-            grep -E '^(APP_ENV|APP_DEBUG|APP_URL|DB_CONNECTION|DB_DATABASE|SESSION_DRIVER|CACHE_STORE|QUEUE_CONNECTION)=' /opt/negahban/.env 2>&1
+            echo "=== Laravel sites on this box ==="
+            for d in /var/www/* /var/www /home/*/htdocs/* /home/*/public_html/* /srv/*; do
+              [ -f "$d/artisan" ] && echo "LARAVEL: $d"
+            done 2>/dev/null
+            echo ""
+            echo "=== recent nginx errors ==="
+            tail -n 20 /var/log/nginx/error.log 2>/dev/null || echo "(none)"
+            echo ""
+            echo "=== recent php-fpm errors ==="
+            tail -n 20 /var/log/php8.3-fpm.log 2>/dev/null || echo "(none)"
+            echo ""
+            echo "=== Kaarvia Laravel log (searching) ==="
+            for d in /var/www/kaarvia /var/www/kaarvia.com /var/www/html /var/www/kaarvia/current; do
+              if [ -f "$d/storage/logs/laravel.log" ]; then
+                echo "--- $d (last ERROR) ---"
+                grep -a "\.ERROR:" "$d/storage/logs/laravel.log" | tail -3
+              fi
+            done
