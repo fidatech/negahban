@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+#
+# Negahban test deployment — run on the server by the GitHub Actions workflow.
+# Deliberately small and isolated so it can sit next to Kaarvia without risk:
+#   - SQLite (no MySQL/Redis), sync queue
+#   - bound to 127.0.0.1 only (reached via SSH tunnel, never public)
+#   - passive modules only (no nuclei/ZAP installed)
+#   - systemd service with hard CPU/memory caps so it can't starve Kaarvia
+#
+set -euo pipefail
+
+APP_DIR=/opt/negahban
+BIND=127.0.0.1
+PORT="${NEGAHBAN_PORT:-8099}"
+
+cd "$APP_DIR"
+
+echo "==> Negahban deploy starting in $APP_DIR (bind $BIND:$PORT)"
+
+# --- sanity: PHP 8.2+ --------------------------------------------------------
+if ! command -v php >/dev/null 2>&1; then
+  echo "ERROR: PHP is not installed on this server. Negahban needs PHP 8.2+."
+  exit 1
+fi
+PHP_BIN="$(command -v php)"
+PHPID="$($PHP_BIN -r 'echo PHP_VERSION_ID;')"
+if [ "$PHPID" -lt 80200 ]; then
+  echo "ERROR: PHP $($PHP_BIN -r 'echo PHP_VERSION;') found; Negahban needs 8.2+."
+  exit 1
+fi
+echo "==> PHP $($PHP_BIN -r 'echo PHP_VERSION;')"
+
+# --- composer ----------------------------------------------------------------
+if ! command -v composer >/dev/null 2>&1; then
+  echo "==> Installing composer"
+  $PHP_BIN -r "copy('https://getcomposer.org/installer','/tmp/composer-setup.php');"
+  $PHP_BIN /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
+  rm -f /tmp/composer-setup.php
+fi
+
+echo "==> composer install"
+composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+# --- .env (test-safe: sqlite + localhost) ------------------------------------
+set_env () {  # set_env KEY VALUE  (idempotent)
+  local k="$1" v="$2"
+  if grep -q "^${k}=" .env 2>/dev/null; then
+    sed -i "s|^${k}=.*|${k}=${v}|" .env
+  else
+    echo "${k}=${v}" >> .env
+  fi
+}
+
+[ -f .env ] || cp .env.example .env
+
+set_env APP_ENV               production
+set_env APP_DEBUG             false
+set_env APP_URL               "http://${BIND}:${PORT}"
+set_env DB_CONNECTION         sqlite
+set_env DB_DATABASE           "${APP_DIR}/database/database.sqlite"
+set_env QUEUE_CONNECTION      sync
+set_env CACHE_STORE           file
+set_env SESSION_DRIVER        file
+set_env SESSION_SECURE_COOKIE false
+# admin seed (passed through from the workflow secrets)
+set_env NEGAHBAN_ADMIN_EMAIL    "${NEGAHBAN_ADMIN_EMAIL:-admin@negahban.local}"
+set_env NEGAHBAN_ADMIN_PASSWORD "${NEGAHBAN_ADMIN_PASSWORD:-change-me-now}"
+
+touch database/database.sqlite
+mkdir -p storage/framework/{cache/data,sessions,views} storage/logs bootstrap/cache storage/app/workspace
+chmod -R ug+rwX storage bootstrap/cache database
+
+# Generate an app key only if one isn't set yet (keeps sessions stable on redeploy).
+if ! grep -q "^APP_KEY=base64:" .env; then
+  $PHP_BIN artisan key:generate --force
+fi
+
+$PHP_BIN artisan config:clear
+echo "==> migrate --seed"
+$PHP_BIN artisan migrate --force --seed
+
+# --- systemd service with resource caps --------------------------------------
+echo "==> (re)installing systemd service"
+cat >/etc/systemd/system/negahban.service <<EOF
+[Unit]
+Description=Negahban test dashboard
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=${APP_DIR}
+ExecStart=${PHP_BIN} artisan serve --host=${BIND} --port=${PORT}
+Restart=on-failure
+# Caps so Negahban can never starve Kaarvia:
+CPUQuota=150%
+MemoryMax=1536M
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable negahban >/dev/null 2>&1 || true
+systemctl restart negahban
+sleep 2
+systemctl --no-pager --full status negahban | head -n 8 || true
+
+echo ""
+echo "============================================================"
+echo " Negahban is running on the server at http://${BIND}:${PORT}"
+echo " It is bound to localhost only (not public)."
+echo " Reach it from your laptop with an SSH tunnel:"
+echo "   ssh -L ${PORT}:127.0.0.1:${PORT} root@<server-ip>"
+echo " then open http://127.0.0.1:${PORT}"
+echo "============================================================"
