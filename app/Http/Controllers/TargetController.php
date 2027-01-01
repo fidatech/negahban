@@ -83,6 +83,13 @@ class TargetController extends Controller
         }
         $data['environment'] = $data['environment'] ?? 'production';
         $data['scan_frequency'] = $data['scan_frequency'] ?? 'off';
+        $data['scan_depth'] = $data['scan_depth'] ?? 'standard';
+
+        // Module toggles: an unchecked-all submission means "run everything",
+        // so treat an empty/missing selection as null (= all modules).
+        if (empty($data['enabled_modules'])) {
+            $data['enabled_modules'] = null;
+        }
 
         // Translate the authorization attestation into a timestamp + who.
         $authorized = (bool) ($data['authorized'] ?? false);

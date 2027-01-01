@@ -27,7 +27,10 @@ class TargetAuthorizationTest extends TestCase
 
     private function target(array $attrs, User $owner): Target
     {
-        $t = new Target($attrs);
+        // Use 'deep' depth by default so these authorization tests aren't also
+        // affected by scan-depth filtering (which drops zap_active/nuclei on
+        // shallower depths). Depth behaviour is covered by its own test.
+        $t = new Target(array_merge(['scan_depth' => 'deep'], $attrs));
         $t->setRelation('user', $owner);
 
         return $t;
@@ -92,6 +95,39 @@ class TargetAuthorizationTest extends TestCase
         ], $this->admin());
         $this->assertTrue($optedIn->canRunIntrusive());
         $this->assertContains('zap_active', $optedIn->resolvedModules());
+    }
+
+    public function test_scan_depth_controls_heavy_modules(): void
+    {
+        $base = ['environment' => 'staging', 'authorized_at' => now()];
+
+        $quick = $this->target($base + ['scan_depth' => 'quick'], $this->admin());
+        $this->assertContains('headers', $quick->resolvedModules());      // native, always
+        $this->assertContains('dns_email', $quick->resolvedModules());    // native, always
+        $this->assertNotContains('nuclei', $quick->resolvedModules());    // heavy — dropped
+        $this->assertNotContains('zap_active', $quick->resolvedModules());
+
+        $standard = $this->target($base + ['scan_depth' => 'standard'], $this->admin());
+        $this->assertContains('nuclei', $standard->resolvedModules());    // kept
+        $this->assertNotContains('zap_active', $standard->resolvedModules()); // still deep-only
+
+        $deep = $this->target($base + ['scan_depth' => 'deep'], $this->admin());
+        $this->assertContains('nuclei', $deep->resolvedModules());
+        $this->assertContains('zap_active', $deep->resolvedModules());    // authorized admin + deep
+    }
+
+    public function test_module_toggles_are_honoured(): void
+    {
+        // Only headers + tls selected => nothing else runs, even at deep depth.
+        $t = $this->target([
+            'environment'     => 'staging',
+            'authorized_at'   => now(),
+            'scan_depth'      => 'deep',
+            'enabled_modules' => ['headers', 'tls'],
+        ], $this->admin());
+
+        $resolved = $t->resolvedModules();
+        $this->assertEqualsCanonicalizing(['headers', 'tls'], $resolved);
     }
 
     public function test_default_module_set_includes_detection_but_gates_intrusive(): void

@@ -112,6 +112,9 @@
                 <a href="{{ route('dashboard') }}" class="px-3 py-2 rounded-md hover:bg-panel {{ request()->routeIs('dashboard') ? 'bg-panel text-white' : 'text-slate-400' }}">fleet</a>
                 <a href="{{ route('targets.index') }}" class="px-3 py-2 rounded-md hover:bg-panel {{ request()->routeIs('targets.*') || request()->routeIs('scans.*') ? 'bg-panel text-white' : 'text-slate-400' }}">targets</a>
                 <a href="{{ route('monitors.index') }}" class="px-3 py-2 rounded-md hover:bg-panel {{ request()->routeIs('monitors.*') ? 'bg-panel text-white' : 'text-slate-400' }}">monitors</a>
+                @if (auth()->user()?->isAdmin())
+                    <a href="{{ route('admin.users.index') }}" class="px-3 py-2 rounded-md hover:bg-panel {{ request()->routeIs('admin.*') ? 'bg-panel text-white' : 'text-slate-400' }}">users</a>
+                @endif
                 <form method="POST" action="{{ route('logout') }}" class="ms-2">
                     @csrf
                     <button class="px-3 py-2 rounded-md text-slate-500 hover:text-white hover:bg-panel">sign out</button>

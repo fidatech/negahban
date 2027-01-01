@@ -14,7 +14,7 @@ class Target extends Model
     protected $fillable = [
         'user_id', 'name', 'url', 'environment', 'repo_url', 'repo_ref',
         'authorized_at', 'authorized_by', 'enabled_modules', 'is_active',
-        'scan_frequency', 'last_auto_scan_at',
+        'scan_frequency', 'last_auto_scan_at', 'scan_depth',
     ];
 
     protected $casts = [
@@ -25,6 +25,15 @@ class Target extends Model
     ];
 
     public const FREQUENCIES = ['off', 'daily', 'weekly'];
+
+    public const DEPTHS = ['quick', 'standard', 'deep'];
+
+    /** Heavy modules each depth leaves out (fast → thorough). */
+    public const DEPTH_EXCLUDES = [
+        'quick'    => ['nuclei', 'zap_active', 'lighthouse'],
+        'standard' => ['zap_active', 'lighthouse'],
+        'deep'     => [],
+    ];
 
     /** Is this target due for an automatic scan right now? */
     public function isDueForAutoScan(): bool
@@ -101,23 +110,19 @@ class Target extends Model
     public function resolvedModules(): array
     {
         $all = config('negahban.modules');
+
+        // Which modules the operator selected (toggles). Null/empty = all.
         $requested = $this->enabled_modules ?: array_keys($all);
 
-        // Safe detection modules always run, even on older targets whose saved
-        // module list predates a module being added — "scan for everything"
-        // should mean everything that is safe. Intrusive modules still require
-        // an explicit opt-in below.
-        $nonIntrusive = collect($all)
-            ->reject(fn ($cfg) => data_get($cfg, 'intrusive') === true)
-            ->keys()
-            ->all();
-
         $canIntrude = $this->canRunIntrusive();
+        $depth = in_array($this->scan_depth, self::DEPTHS, true) ? $this->scan_depth : 'standard';
+        $depthExcluded = self::DEPTH_EXCLUDES[$depth] ?? [];
 
         return collect($requested)
-            ->merge($nonIntrusive)
-            ->unique()
             ->filter(fn ($slug) => ($all[$slug] ?? null) !== null)
+            // Drop heavy modules the chosen scan depth leaves out.
+            ->reject(fn ($slug) => in_array($slug, $depthExcluded, true))
+            // Drop intrusive modules unless this target is cleared for them.
             ->reject(function ($slug) use ($canIntrude, $all) {
                 $intrusive = data_get($all[$slug], 'intrusive') === true;
 

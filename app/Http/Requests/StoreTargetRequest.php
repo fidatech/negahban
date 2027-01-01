@@ -31,6 +31,9 @@ class StoreTargetRequest extends FormRequest
 
             // Recurring-scan schedule.
             'scan_frequency'    => ['nullable', Rule::in(\App\Models\Target::FREQUENCIES)],
+
+            // How thorough each scan is.
+            'scan_depth'        => ['nullable', Rule::in(\App\Models\Target::DEPTHS)],
         ];
     }
 

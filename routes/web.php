@@ -47,4 +47,9 @@ Route::middleware('auth')->group(function () {
     // Triage a finding (open / resolved / ignored / false positive).
     Route::post('/findings/{finding}/status', [FindingController::class, 'updateStatus'])
         ->name('findings.status')->middleware('throttle:60,1');
+
+    // Admin: manage user accounts.
+    Route::get('/admin/users', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('admin.users.index');
+    Route::patch('/admin/users/{user}/role', [\App\Http\Controllers\Admin\UserController::class, 'updateRole'])->name('admin.users.role');
+    Route::delete('/admin/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('admin.users.destroy');
 });
