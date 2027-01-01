@@ -13,6 +13,11 @@ APP_DIR=/opt/negahban
 BIND=127.0.0.1
 PORT="${NEGAHBAN_PORT:-8099}"
 
+# We run as root on the server; let composer proceed and let git trust the
+# scp'd working tree (files arrive owned by the runner's uid).
+export COMPOSER_ALLOW_SUPERUSER=1
+git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
+
 cd "$APP_DIR"
 
 echo "==> Negahban deploy starting in $APP_DIR (bind $BIND:$PORT)"
@@ -39,9 +44,10 @@ if ! command -v composer >/dev/null 2>&1; then
 fi
 
 echo "==> composer install"
-# Install from the committed composer.lock (no re-resolution). --no-audit keeps
-# the server's advisory check from failing the step on EOL-flagged versions.
-composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-audit
+# Install from the committed composer.lock (no re-resolution).
+# --no-security-blocking stops this composer build from refusing the pinned
+# Laravel 11 packages over EOL security advisories.
+composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-security-blocking
 
 # --- .env (test-safe: sqlite + localhost) ------------------------------------
 set_env () {  # set_env KEY VALUE  (idempotent)
