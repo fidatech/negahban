@@ -2,7 +2,9 @@
 
 namespace App\Services\Scanner\Support;
 
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Exception\RuntimeException as ProcessRuntimeException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -37,6 +39,23 @@ final class ProcessRunner
                 'stdout'   => $process->getOutput(),
                 'stderr'   => 'Process exceeded the '.($timeout ?? $this->timeout).'s timeout and was killed.',
                 'timedOut' => true,
+            ];
+        } catch (ProcessSignaledException $e) {
+            // The process was terminated by a signal — almost always because
+            // the worker itself was restarted (e.g. during a deploy) mid-scan.
+            // Treat it as an incomplete run, not a module failure.
+            return [
+                'exit'     => 143,
+                'stdout'   => $process->getOutput(),
+                'stderr'   => 'Process was interrupted (signal '.$e->getSignal().'); likely a worker restart. Re-run the scan.',
+                'timedOut' => true,
+            ];
+        } catch (ProcessRuntimeException $e) {
+            return [
+                'exit'     => 1,
+                'stdout'   => $process->getOutput(),
+                'stderr'   => $e->getMessage(),
+                'timedOut' => false,
             ];
         }
 

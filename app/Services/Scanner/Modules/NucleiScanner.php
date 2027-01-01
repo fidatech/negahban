@@ -38,9 +38,13 @@ class NucleiScanner implements ScannerModule
             config('negahban.bin.nuclei'),
             '-target', $context->url(),
             '-jsonl', '-output', $out,
-            '-severity', 'info,low,medium,high,critical',
-            '-rate-limit', '50',      // be gentle even on our own sites
-            '-timeout', '10',
+            '-severity', 'low,medium,high,critical',
+            // Focus on high-signal detection categories so a scan finishes in
+            // ~1-2 min instead of running the entire template library.
+            '-tags', 'cve,exposure,misconfig,misconfiguration,default-login,exposed-panel,takeover,tech',
+            '-rate-limit', '60',      // be gentle even on our own sites
+            '-timeout', '8',
+            '-concurrency', '40',
             '-no-color', '-silent',
             // Detection only: never run denial-of-service, fuzzing or
             // exploit/intrusive templates — we report weaknesses, never attack.
