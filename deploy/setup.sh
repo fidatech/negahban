@@ -35,6 +35,18 @@ if [ "$PHPID" -lt 80200 ]; then
 fi
 echo "==> PHP $($PHP_BIN -r 'echo PHP_VERSION;')"
 
+# SQLite PDO driver — Kaarvia uses MySQL, so the server may lack it. Adding it
+# is additive and does not affect Kaarvia.
+if ! $PHP_BIN -m | grep -qi '^pdo_sqlite$'; then
+  echo "==> installing SQLite PHP driver (pdo_sqlite missing)"
+  PVER="$($PHP_BIN -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq || true
+  apt-get install -y -qq "php${PVER}-sqlite3" \
+    || apt-get install -y -qq php-sqlite3 \
+    || { echo "ERROR: install php${PVER}-sqlite3 manually and re-run."; exit 1; }
+fi
+
 # --- composer ----------------------------------------------------------------
 if ! command -v composer >/dev/null 2>&1; then
   echo "==> Installing composer"
