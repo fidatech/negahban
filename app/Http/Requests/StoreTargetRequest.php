@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreTargetRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        // Only operators/admins may create or edit targets (rule 3).
+        return (bool) $this->user()?->canOperate();
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name'              => ['required', 'string', 'max:120'],
+            'url'               => ['required', 'url', 'max:255'],
+            'environment'       => ['required', Rule::in(['production', 'staging'])],
+            'repo_url'          => ['nullable', 'string', 'max:255'],
+            'repo_ref'          => ['nullable', 'string', 'max:120'],
+            'enabled_modules'   => ['nullable', 'array'],
+            'enabled_modules.*' => [Rule::in(array_keys(config('negahban.modules')))],
+
+            // The authorization attestation. Intrusive modules are gated on this.
+            'authorized'        => ['nullable', 'boolean'],
+            'is_active'         => ['nullable', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'url.url' => 'Enter a full URL including https://',
+        ];
+    }
+}

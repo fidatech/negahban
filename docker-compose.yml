@@ -1,0 +1,81 @@
+# Negahban — self-hosted security & quality watchman.
+# `docker compose up -d` brings up the app, DB, Redis, a queue worker that
+# carries the full scanner toolchain, and an OWASP ZAP daemon for active scans.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/scanner/Dockerfile
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    working_dir: /app
+    volumes:
+      - .:/app
+      - workspace:/var/negahban/workspace
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  # Queue worker shares the scanner image so it can shell out to every tool.
+  worker:
+    build:
+      context: .
+      dockerfile: docker/scanner/Dockerfile
+    command: php artisan queue:work --queue=scans --timeout=1200 --tries=1
+    working_dir: /app
+    volumes:
+      - .:/app
+      - workspace:/var/negahban/workspace
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+      - zap
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/scanner/Dockerfile
+    command: >
+      sh -c "while true; do php artisan schedule:run --verbose --no-interaction; sleep 60; done"
+    working_dir: /app
+    volumes:
+      - .:/app
+      - workspace:/var/negahban/workspace
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-negahban}
+      MYSQL_USER: ${DB_USERNAME:-negahban}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+    volumes:
+      - dbdata:/var/lib/mysql
+    ports:
+      - "3306:3306"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # OWASP ZAP in daemon mode — the ZapActive module talks to its HTTP API.
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    command: >
+      zap.sh -daemon -host 0.0.0.0 -port 8090
+      -config api.key=${NEGAHBAN_ZAP_API_KEY:-change-me}
+      -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+    ports:
+      - "8090:8090"
+
+volumes:
+  dbdata:
+  workspace:
