@@ -7,7 +7,7 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Locate Kaarvia and read its error
+      - name: Read Kaarvia error
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -15,22 +15,20 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
-            for vf in /etc/nginx/sites-available/kaarvia /etc/nginx/sites-available/kaarvia-site; do
-              [ -f "$vf" ] || continue
-              echo "===================== $vf ====================="
-              grep -E "server_name|root|fastcgi_pass" "$vf" 2>/dev/null
-              ROOT=$(grep -m1 -oP 'root\s+\K[^;]+' "$vf" | tr -d ' ')
-              [ -z "$ROOT" ] && continue
-              APP="$ROOT"
-              # root is usually .../public; the Laravel app is its parent
-              [ -f "$ROOT/../artisan" ] && APP="$(cd "$ROOT/.." && pwd)"
-              echo ">>> document root: $ROOT"
-              echo ">>> app dir: $APP"
-              echo ">>> artisan present: $([ -f "$APP/artisan" ] && echo yes || echo no)"
-              echo "--- last ERROR lines in $APP/storage/logs/laravel.log ---"
-              grep -a "\.ERROR:" "$APP/storage/logs/laravel.log" 2>/dev/null | tail -3 || echo "(no log / no errors)"
-              echo "--- tail of that log ---"
-              tail -n 6 "$APP/storage/logs/laravel.log" 2>/dev/null || echo "(no log)"
-              echo "--- storage writable? ---"
-              ls -ld "$APP/storage" "$APP/storage/logs" "$APP/bootstrap/cache" 2>/dev/null
+            LOGDIR=/srv/kaarvia/app/storage/logs
+            echo "=== log files (newest first) ==="
+            ls -lt "$LOGDIR" 2>/dev/null | head -8
+            echo ""
+            for f in $(ls -t "$LOGDIR"/*.log 2>/dev/null | head -2); do
+              echo "=== last ERRORs in $f ==="
+              grep -a "\.ERROR:" "$f" 2>/dev/null | tail -4 | cut -c1-400
+              echo ""
             done
+            echo "=== Kaarvia APP_ENV/APP_DEBUG ==="
+            grep -E '^APP_(ENV|DEBUG)=' /srv/kaarvia/app/.env 2>/dev/null
+            echo ""
+            echo "=== bootstrap/cache ==="
+            ls -l /srv/kaarvia/app/bootstrap/cache/ 2>/dev/null
+            echo ""
+            echo "=== sqlite/pdo modules now loaded in CLI php ==="
+            php -m 2>/dev/null | grep -iE '^(sqlite3|pdo_sqlite|pdo_mysql|pdo)$'
