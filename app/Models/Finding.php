@@ -13,10 +13,30 @@ class Finding extends Model
     protected $fillable = [
         'scan_id', 'target_id', 'module', 'severity', 'title',
         'description', 'evidence', 'remediation', 'location',
-        'reference', 'fingerprint',
+        'reference', 'fingerprint', 'status', 'status_note',
     ];
 
     public const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'];
+
+    public const STATUSES = ['open', 'resolved', 'ignored', 'false_positive'];
+
+    /** Statuses that mean "don't bother me about this again". */
+    public const DISMISSED = ['resolved', 'ignored', 'false_positive'];
+
+    public function isDismissed(): bool
+    {
+        return in_array($this->status, self::DISMISSED, true);
+    }
+
+    public function statusLabel(): string
+    {
+        return [
+            'open'           => 'Open',
+            'resolved'       => 'Resolved',
+            'ignored'        => 'Ignored',
+            'false_positive' => 'False positive',
+        ][$this->status] ?? 'Open';
+    }
 
     /**
      * Order by severity, most severe first, in a DB-portable way (MySQL's

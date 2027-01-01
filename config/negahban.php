@@ -1,12 +1,18 @@
 <?php
 
 use App\Services\Scanner\Modules\BackdoorScanner;
+use App\Services\Scanner\Modules\CmsScanner;
 use App\Services\Scanner\Modules\CodeQualityScanner;
+use App\Services\Scanner\Modules\CorsScanner;
+use App\Services\Scanner\Modules\DirectoryListingScanner;
+use App\Services\Scanner\Modules\DnsEmailScanner;
 use App\Services\Scanner\Modules\ExposedFilesScanner;
 use App\Services\Scanner\Modules\FrontendSlopScanner;
 use App\Services\Scanner\Modules\HeadersScanner;
 use App\Services\Scanner\Modules\LighthouseScanner;
+use App\Services\Scanner\Modules\MixedContentScanner;
 use App\Services\Scanner\Modules\NucleiScanner;
+use App\Services\Scanner\Modules\OutdatedJsScanner;
 use App\Services\Scanner\Modules\SecretsRepoScanner;
 use App\Services\Scanner\Modules\TlsScanner;
 use App\Services\Scanner\Modules\ZapActiveScanner;
@@ -69,6 +75,42 @@ return [
         'backdoor' => [
             'class'     => BackdoorScanner::class,
             'label'     => 'Backdoors & web shells',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'dns_email' => [
+            'class'     => DnsEmailScanner::class,
+            'label'     => 'DNS & email security (SPF/DMARC/CAA)',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'cors' => [
+            'class'     => CorsScanner::class,
+            'label'     => 'CORS policy',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'mixed_content' => [
+            'class'     => MixedContentScanner::class,
+            'label'     => 'Mixed content (HTTP on HTTPS)',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'dir_listing' => [
+            'class'     => DirectoryListingScanner::class,
+            'label'     => 'Open directory listings',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'outdated_js' => [
+            'class'     => OutdatedJsScanner::class,
+            'label'     => 'Outdated JS libraries',
+            'group'     => 'passive',
+            'intrusive' => false,
+        ],
+        'cms' => [
+            'class'     => CmsScanner::class,
+            'label'     => 'CMS / WordPress exposure',
             'group'     => 'passive',
             'intrusive' => false,
         ],

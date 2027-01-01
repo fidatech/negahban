@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FindingController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\TargetController;
 use Illuminate\Support\Facades\Route;
@@ -40,4 +41,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/targets/{target}/scans', [ScanController::class, 'index'])->name('scans.index');
     Route::get('/scans/{scan}', [ScanController::class, 'show'])->name('scans.show');
+
+    // Triage a finding (open / resolved / ignored / false positive).
+    Route::post('/findings/{finding}/status', [FindingController::class, 'updateStatus'])
+        ->name('findings.status')->middleware('throttle:60,1');
 });

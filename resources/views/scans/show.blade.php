@@ -80,6 +80,31 @@
     </div>
 @endif
 
+{{-- Triage filter tabs --}}
+@php
+    $total = collect($statusCounts)->sum();
+    $openN = (int) ($statusCounts['open'] ?? 0);
+    $dismN = (int) ($statusCounts['resolved'] ?? 0) + (int) ($statusCounts['ignored'] ?? 0) + (int) ($statusCounts['false_positive'] ?? 0);
+    $tabs = [
+        ''          => ['all', $total],
+        'open'      => ['open', $openN],
+        'resolved'  => ['resolved', (int) ($statusCounts['resolved'] ?? 0)],
+        'ignored'   => ['ignored', (int) ($statusCounts['ignored'] ?? 0)],
+        'false_positive' => ['false positive', (int) ($statusCounts['false_positive'] ?? 0)],
+    ];
+@endphp
+@if ($total > 0)
+    <div class="flex flex-wrap items-center gap-1.5 mb-5">
+        @foreach ($tabs as $key => [$label, $count])
+            @php $active = ($filter ?? '') === $key; @endphp
+            <a href="{{ route('scans.show', $scan) }}{{ $key ? '?status='.$key : '' }}"
+               class="mono text-xs px-2.5 py-1 rounded-md ring-1 {{ $active ? 'text-white bg-panel2 ring-edge2' : 'text-slate-400 ring-edge hover:text-white hover:ring-edge2' }}">
+                {{ $label }} <span class="text-slate-500">{{ $count }}</span>
+            </a>
+        @endforeach
+    </div>
+@endif
+
 {{-- Findings grouped by severity --}}
 @forelse (['critical','high','medium','low','info'] as $sev)
     @php $group = $findings[$sev] ?? collect(); @endphp
@@ -91,13 +116,21 @@
             </h2>
             <div class="space-y-3">
                 @foreach ($group as $f)
-                    @php $isNew = $priorPrints->isNotEmpty() && ! $priorPrints->has($f->fingerprint); @endphp
-                    <details class="group rounded-xl border border-edge bg-panel/60 overflow-hidden">
+                    @php
+                        $isNew = $priorPrints->isNotEmpty() && ! $priorPrints->has($f->fingerprint);
+                        $statusChip = [
+                            'resolved'       => 'text-emerald-300 ring-emerald-500/40',
+                            'ignored'        => 'text-slate-400 ring-edge2',
+                            'false_positive' => 'text-sky-300 ring-sky-500/40',
+                        ][$f->status] ?? null;
+                    @endphp
+                    <details class="group rounded-xl border border-edge bg-panel/60 overflow-hidden {{ $f->isDismissed() ? 'opacity-60' : '' }}">
                         <summary class="flex items-center gap-3 px-4 py-3 cursor-pointer list-none hover:bg-ink/30">
-                            <span class="text-xs px-2 py-0.5 rounded-md ring-1 shrink-0 {{ $sevColor($sev) }}">{{ $sev }}</span>
-                            <span class="flex-1 min-w-0 text-sm text-slate-100 truncate">{{ $f->title }}</span>
-                            @if ($isNew)<span class="text-[10px] uppercase tracking-wide text-brandorange ring-1 ring-brandorange/40 rounded px-1.5 py-0.5 shrink-0">new</span>@endif
-                            <span class="text-xs text-slate-600 shrink-0 hidden sm:inline">{{ data_get(config("negahban.modules.{$f->module}"), 'label', $f->module) }}</span>
+                            <span class="mono text-xs px-2 py-0.5 rounded-md ring-1 shrink-0 {{ $sevColor($sev) }}">{{ $sev }}</span>
+                            <span class="flex-1 min-w-0 text-sm text-slate-100 truncate {{ $f->isDismissed() ? 'line-through decoration-slate-600' : '' }}">{{ $f->title }}</span>
+                            @if ($statusChip)<span class="mono text-[10px] px-1.5 py-0.5 rounded ring-1 shrink-0 {{ $statusChip }}">{{ $f->statusLabel() }}</span>@endif
+                            @if ($isNew && ! $f->isDismissed())<span class="mono text-[10px] uppercase tracking-wide text-brandorange ring-1 ring-brandorange/40 rounded px-1.5 py-0.5 shrink-0">new</span>@endif
+                            <span class="mono text-xs text-slate-600 shrink-0 hidden sm:inline">{{ data_get(config("negahban.modules.{$f->module}"), 'label', $f->module) }}</span>
                         </summary>
                         <div class="px-4 pb-4 pt-1 space-y-3 text-sm border-t border-edge/60">
                             @if ($f->description)
@@ -117,9 +150,24 @@
                                     <p class="text-slate-200 mt-1">{{ $f->remediation }}</p>
                                 </div>
                             @endif
-                            <div>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
                                 <button type="button" class="btn btn-sm btn-ghost" data-copy="np-{{ $f->id }}" data-label="⧉ copy AI fix prompt">⧉ copy AI fix prompt</button>
                                 <textarea id="np-{{ $f->id }}" class="hidden">{{ $f->fixPrompt($scan->target) }}</textarea>
+
+                                <span class="mono text-[11px] text-slate-600 ms-1">triage:</span>
+                                @auth
+                                    @if (auth()->user()->canOperate())
+                                        @foreach (['resolved' => '✓ resolved', 'ignored' => '⊘ ignore', 'false_positive' => '⚑ false +', 'open' => '↺ reopen'] as $st => $lbl)
+                                            @if ($f->status !== $st)
+                                                <form method="POST" action="{{ route('findings.status', $f) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="status" value="{{ $st }}">
+                                                    <button class="btn btn-sm {{ $st === 'open' ? 'btn-ghost' : ($st === 'resolved' ? 'btn-term' : 'btn-ghost') }}">{{ $lbl }}</button>
+                                                </form>
+                                            @endif
+                                        @endforeach
+                                    @endif
+                                @endauth
                             </div>
                             @if ($f->reference)
                                 <div class="text-xs text-slate-500">Reference:
