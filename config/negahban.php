@@ -201,6 +201,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Alerts
+    |--------------------------------------------------------------------------
+    | Sent when a scan surfaces NEW critical/high findings. Telegram needs a
+    | bot token + chat id; email uses the app's configured mailer and sends to
+    | the target owner. Both are optional and no-op when unset.
+    */
+    'alerts' => [
+        'telegram_token'   => env('NEGAHBAN_TELEGRAM_BOT_TOKEN', ''),
+        'telegram_chat_id' => env('NEGAHBAN_TELEGRAM_CHAT_ID', ''),
+        'email_enabled'    => (bool) env('NEGAHBAN_ALERT_EMAIL', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Exposed-path wordlist (ExposedFilesScanner)
     |--------------------------------------------------------------------------
     | Sensitive paths probed with a single GET each. A 200 with believable

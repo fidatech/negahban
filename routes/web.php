@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FindingController;
+use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\TargetController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,7 @@ Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow: /\n", 200)
 // --- App (authenticated) -------------------------------------------------
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/monitors', [MonitorController::class, 'index'])->name('monitors.index');
 
     Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');
     Route::get('/targets/create', [TargetController::class, 'create'])->name('targets.create');

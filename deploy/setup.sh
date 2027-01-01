@@ -193,6 +193,37 @@ EOF
 systemctl daemon-reload
 systemctl enable negahban-worker >/dev/null 2>&1 || true
 systemctl restart negahban-worker
+
+# Scheduler: run Laravel's scheduler every minute so recurring (daily/weekly)
+# scans fire. A oneshot service driven by a timer — light and self-contained.
+cat >/etc/systemd/system/negahban-scheduler.service <<EOF
+[Unit]
+Description=Negahban scheduler (artisan schedule:run)
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=${APP_DIR}
+ExecStart=${PHP_BIN} artisan schedule:run
+CPUQuota=50%
+MemoryMax=512M
+EOF
+
+cat >/etc/systemd/system/negahban-scheduler.timer <<EOF
+[Unit]
+Description=Run Negahban scheduler every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+systemctl enable negahban-scheduler.timer >/dev/null 2>&1 || true
+systemctl restart negahban-scheduler.timer
 sleep 2
 systemctl --no-pager --full status negahban | head -n 6 || true
 systemctl --no-pager --full status negahban-worker | head -n 6 || true

@@ -14,13 +14,32 @@ class Target extends Model
     protected $fillable = [
         'user_id', 'name', 'url', 'environment', 'repo_url', 'repo_ref',
         'authorized_at', 'authorized_by', 'enabled_modules', 'is_active',
+        'scan_frequency', 'last_auto_scan_at',
     ];
 
     protected $casts = [
-        'enabled_modules' => 'array',
-        'authorized_at'   => 'datetime',
-        'is_active'       => 'boolean',
+        'enabled_modules'   => 'array',
+        'authorized_at'     => 'datetime',
+        'is_active'         => 'boolean',
+        'last_auto_scan_at' => 'datetime',
     ];
+
+    public const FREQUENCIES = ['off', 'daily', 'weekly'];
+
+    /** Is this target due for an automatic scan right now? */
+    public function isDueForAutoScan(): bool
+    {
+        if (! $this->is_active || ! in_array($this->scan_frequency, ['daily', 'weekly'], true)) {
+            return false;
+        }
+        if (is_null($this->last_auto_scan_at)) {
+            return true;
+        }
+
+        $interval = $this->scan_frequency === 'daily' ? 1 : 7;
+
+        return $this->last_auto_scan_at->lte(now()->subDays($interval));
+    }
 
     public function user(): BelongsTo
     {

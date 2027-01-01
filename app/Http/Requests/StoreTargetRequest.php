@@ -28,6 +28,9 @@ class StoreTargetRequest extends FormRequest
             // The authorization attestation. Intrusive modules are gated on this.
             'authorized'        => ['nullable', 'boolean'],
             'is_active'         => ['nullable', 'boolean'],
+
+            // Recurring-scan schedule.
+            'scan_frequency'    => ['nullable', Rule::in(\App\Models\Target::FREQUENCIES)],
         ];
     }
 

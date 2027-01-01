@@ -82,6 +82,7 @@ class TargetController extends Controller
             $data['name'] = parse_url($data['url'] ?? '', PHP_URL_HOST) ?: ($data['url'] ?? 'target');
         }
         $data['environment'] = $data['environment'] ?? 'production';
+        $data['scan_frequency'] = $data['scan_frequency'] ?? 'off';
 
         // Translate the authorization attestation into a timestamp + who.
         $authorized = (bool) ($data['authorized'] ?? false);

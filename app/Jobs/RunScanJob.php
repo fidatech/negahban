@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Scan;
 use App\Models\Target;
+use App\Services\Alerts\AlertService;
 use App\Services\Scanner\ScannerManager;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -37,14 +38,17 @@ class RunScanJob implements ShouldQueue, ShouldBeUnique
         return 'scan-target-'.$this->targetId;
     }
 
-    public function handle(ScannerManager $manager): void
+    public function handle(ScannerManager $manager, AlertService $alerts): void
     {
         $target = Target::find($this->targetId);
         if (! $target || ! $target->is_active) {
             return;
         }
 
-        $manager->scan($target);
+        $scan = $manager->scan($target);
+
+        // Alert the owner if this scan introduced new critical/high findings.
+        $alerts->handleCompletedScan($scan);
     }
 
     public function failed(Throwable $e): void
