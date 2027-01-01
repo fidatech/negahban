@@ -7,7 +7,7 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Read Kaarvia error
+      - name: Restore Kaarvia Redis
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -15,20 +15,25 @@ jobs:
           username: root
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
-            LOGDIR=/srv/kaarvia/app/storage/logs
-            echo "=== log files (newest first) ==="
-            ls -lt "$LOGDIR" 2>/dev/null | head -8
+            echo "=== redis service status (before) ==="
+            systemctl status redis-server --no-pager 2>&1 | tail -8 || systemctl status redis --no-pager 2>&1 | tail -8
             echo ""
-            for f in $(ls -t "$LOGDIR"/*.log 2>/dev/null | head -2); do
-              echo "=== last ERRORs in $f ==="
-              grep -a "\.ERROR:" "$f" 2>/dev/null | tail -4 | cut -c1-400
-              echo ""
-            done
-            echo "=== Kaarvia APP_ENV/APP_DEBUG ==="
-            grep -E '^APP_(ENV|DEBUG)=' /srv/kaarvia/app/.env 2>/dev/null
+            echo "=== redis ping (before) ==="
+            redis-cli ping 2>&1 || true
             echo ""
-            echo "=== bootstrap/cache ==="
-            ls -l /srv/kaarvia/app/bootstrap/cache/ 2>/dev/null
+            echo "=== memory ==="
+            free -h
             echo ""
-            echo "=== sqlite/pdo modules now loaded in CLI php ==="
-            php -m 2>/dev/null | grep -iE '^(sqlite3|pdo_sqlite|pdo_mysql|pdo)$'
+            echo "=== recent OOM kills (if any) ==="
+            (journalctl -k --no-pager 2>/dev/null | grep -iE "out of memory|killed process|oom-kill" | tail -6) || echo "(journalctl unavailable)"
+            echo ""
+            echo "=== starting redis ==="
+            (systemctl start redis-server 2>&1 && echo "started redis-server") || (systemctl start redis 2>&1 && echo "started redis")
+            systemctl enable redis-server 2>/dev/null || systemctl enable redis 2>/dev/null || true
+            sleep 2
+            echo ""
+            echo "=== redis ping (after) ==="
+            redis-cli ping 2>&1 || true
+            echo ""
+            echo "=== redis active? (after) ==="
+            systemctl is-active redis-server 2>/dev/null || systemctl is-active redis 2>/dev/null || true
