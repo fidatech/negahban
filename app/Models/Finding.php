@@ -50,4 +50,53 @@ class Finding extends Model
 
         return $i === false ? 99 : $i;
     }
+
+    /**
+     * Build a copy-paste prompt the user can hand to an AI coding assistant
+     * (Claude, ChatGPT, …) to actually fix this finding. It packs everything
+     * the assistant needs — what, where, the evidence and the recommended
+     * remediation — plus a clear ask for copy-ready changes.
+     */
+    public function fixPrompt(?Target $target = null): string
+    {
+        $target ??= $this->target;
+        $host = $target?->host() ?? ($this->location ?: 'the site');
+
+        $lines = [];
+        $lines[] = 'You are a senior application security engineer. Fix the security finding below in my project.';
+        $lines[] = '';
+        $lines[] = 'Target: '.($target?->name ? $target->name.' ('.$host.')' : $host);
+        $lines[] = 'Finding: '.$this->title;
+        $lines[] = 'Severity: '.strtoupper($this->severity);
+        if ($this->reference) {
+            $lines[] = 'Reference: '.$this->reference;
+        }
+        $lines[] = '';
+        if ($this->description) {
+            $lines[] = 'What is wrong:';
+            $lines[] = $this->description;
+            $lines[] = '';
+        }
+        if ($this->location) {
+            $lines[] = 'Where: '.$this->location;
+            $lines[] = '';
+        }
+        if ($this->evidence) {
+            $lines[] = 'Evidence:';
+            $lines[] = trim($this->evidence);
+            $lines[] = '';
+        }
+        if ($this->remediation) {
+            $lines[] = 'Recommended fix (starting point):';
+            $lines[] = $this->remediation;
+            $lines[] = '';
+        }
+        $lines[] = 'Please:';
+        $lines[] = '1. Briefly explain the root cause.';
+        $lines[] = '2. Give the exact, copy-paste-ready code or server-config change to fix it, and name the file or place it goes.';
+        $lines[] = '3. List anything I must rotate, invalidate, delete, or re-scan afterwards.';
+        $lines[] = 'If this is a Laravel/PHP app on nginx or cPanel, give steps for that stack; otherwise adapt to what the evidence shows. Do not introduce new vulnerabilities, and do not include any offensive/exploit code.';
+
+        return implode("\n", $lines);
+    }
 }

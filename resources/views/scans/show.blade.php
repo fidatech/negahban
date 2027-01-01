@@ -26,14 +26,27 @@
 </div>
 
 {{-- Severity summary --}}
-<div class="grid grid-cols-5 gap-2 mb-6">
+<div class="grid grid-cols-5 gap-2 mb-4">
     @foreach (['critical','high','medium','low','info'] as $sev)
         <div class="rounded-xl border border-edge bg-panel/60 p-3 text-center">
-            <div class="text-2xl font-semibold {{ explode(' ', $sevColor($sev))[0] }}">{{ $scan->severityCount($sev) }}</div>
-            <div class="text-[11px] uppercase tracking-wide text-slate-500">{{ $sev }}</div>
+            <div class="mono text-2xl font-semibold {{ explode(' ', $sevColor($sev))[0] }}">{{ $scan->severityCount($sev) }}</div>
+            <div class="mono text-[11px] uppercase tracking-wide text-slate-500">{{ $sev }}</div>
         </div>
     @endforeach
 </div>
+
+{{-- AI fix-prompt toolbar: paste the whole report into Claude/ChatGPT --}}
+@php $flat = $findings->flatten(); @endphp
+@if ($flat->isNotEmpty())
+    <div class="rounded-2xl border border-cyanx/25 bg-cyanx/[.04] p-4 mb-8 flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[12rem]">
+            <div class="mono text-sm text-cyanx">AI fix prompt</div>
+            <div class="mono text-[11px] text-slate-500">copy a ready-made prompt and paste it into Claude or ChatGPT to get the fixes</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-term" data-copy="np-all" data-label="⧉ copy all {{ $flat->count() }} fixes">⧉ copy all {{ $flat->count() }} fixes</button>
+        <textarea id="np-all" class="hidden">{{ $scan->aggregateFixPrompt($flat) }}</textarea>
+    </div>
+@endif
 
 {{-- Module run log --}}
 @if ($scan->module_runs)
@@ -93,6 +106,10 @@
                                     <p class="text-slate-200 mt-1">{{ $f->remediation }}</p>
                                 </div>
                             @endif
+                            <div>
+                                <button type="button" class="btn btn-sm btn-ghost" data-copy="np-{{ $f->id }}" data-label="⧉ copy AI fix prompt">⧉ copy AI fix prompt</button>
+                                <textarea id="np-{{ $f->id }}" class="hidden">{{ $f->fixPrompt($scan->target) }}</textarea>
+                            </div>
                             @if ($f->reference)
                                 <div class="text-xs text-slate-500">Reference:
                                     @if (str_starts_with($f->reference, 'http'))
@@ -113,8 +130,38 @@
 
 @if ($findings->flatten()->isEmpty())
     <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-10 text-center">
-        <div class="text-4xl mb-2">✅</div>
-        <p class="text-emerald-200">No findings in this scan. Clean run.</p>
+        <div class="mono text-term text-sm mb-2">[ clean run ]</div>
+        <p class="text-emerald-200">No findings in this scan.</p>
     </div>
 @endif
+
+<script>
+(function () {
+    function flash(btn, msg) {
+        var original = btn.getAttribute('data-label') || btn.textContent;
+        btn.textContent = msg;
+        setTimeout(function () { btn.textContent = original; }, 1600);
+    }
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var src = document.getElementById(btn.getAttribute('data-copy'));
+            if (!src) return;
+            var text = src.value;
+            var done = function () { flash(btn, '✓ copied — paste into your AI'); };
+            var fail = function () {
+                // Fallback: select the textarea and use execCommand.
+                src.classList.remove('hidden');
+                src.select();
+                try { document.execCommand('copy'); done(); } catch (e) { flash(btn, 'select + copy manually'); }
+                src.classList.add('hidden');
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done, fail);
+            } else {
+                fail();
+            }
+        });
+    });
+})();
+</script>
 @endsection
