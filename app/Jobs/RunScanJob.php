@@ -24,9 +24,13 @@ class RunScanJob implements ShouldQueue, ShouldBeUnique
 
     public int $timeout = 1200;   // hard stop; queue worker must allow >= this
     public int $tries = 1;        // scans are not safely retryable
-    public string $queue = 'scans';
 
-    public function __construct(public int $targetId) {}
+    public function __construct(public int $targetId)
+    {
+        // Set the queue via the trait's helper — redeclaring the $queue
+        // property conflicts with Illuminate\Bus\Queueable and is fatal.
+        $this->onQueue('scans');
+    }
 
     public function uniqueId(): string
     {
