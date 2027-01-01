@@ -18,8 +18,8 @@ jobs:
             echo "=== service status ==="
             systemctl status negahban --no-pager 2>&1 | tail -8
             echo ""
-            echo "=== last 80 log lines ==="
-            tail -n 80 /opt/negahban/storage/logs/negahban.log 2>/dev/null || echo "(no negahban.log)"
+            echo "=== last ERROR messages ==="
+            grep -a "\.ERROR:" /opt/negahban/storage/logs/negahban.log 2>/dev/null | tail -5 || echo "(no ERROR lines)"
             echo ""
             echo "=== storage perms ==="
             ls -ld /opt/negahban/storage/framework/sessions /opt/negahban/storage/framework/cache/data /opt/negahban/storage/framework/views /opt/negahban/storage/logs /opt/negahban/database 2>&1
